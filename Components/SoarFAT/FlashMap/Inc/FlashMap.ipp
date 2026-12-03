@@ -17,7 +17,7 @@
 #include "stm32h7xx_hal.h"
 
 #include <cstring>
-#include <stdio.h>
+#include <stdint.h>
 
 /************************************
  * PRIVATE MACROS AND DEFINES
@@ -58,6 +58,7 @@ void FlashMap<F>::Init(void) {
     };
 
     LoadMap();
+    LoadFromLogs();
 
     initialized = true;
 }
@@ -125,6 +126,21 @@ bool FlashMap<F>::IsValid(void) {
     }
 
     return true;
+}
+
+template <class F>
+size_t FlashMap<F>::GetSectorSizeBytes(void) {
+    return F::SECTOR_SIZE_BYTES;
+}
+
+template <class F>
+int FlashMap<F>::Write(const uint8_t *buf, uint32_t sector_address) {
+
+}
+
+template <class F>
+int FlashMap<F>::Read(uint8_t *buf, uint32_t sector_address) {
+    
 }
 
 template <class F>
@@ -268,6 +284,138 @@ void FlashMap<F>::LoadMap(void) {
     }
 
 #undef check_and_populate_buf
+}
+
+template <class F>
+void FlashMap<F>::LoadFromLogs(void) {
+    size_t read_sector = LOG_SECTOR_OFFSET;
+    uint8_t *ptr = buf;
+
+// Checks if new data needs to be read from flash into the buffer.
+#define check_and_populate_buf() do {                                               \
+    if (static_cast<size_t>(ptr - buf) + sizeof(LogEntry) > F::SECTOR_SIZE_BYTES) { \
+        dev.Read(buf, read_sector++, 0, F::SECTOR_SIZE_BYTES);                      \
+        ptr = buf;                                                                  \
+    }                                                                               \
+} while (0)
+
+    // Read initial sector.
+    dev.Read(buf, read_sector++, 0, F::SECTOR_SIZE_BYTES);
+
+    LogEntry entry;
+    do { 
+        check_and_populate_buf();
+
+        // Checks if the log entry is in a reset state (all 1's), indicating
+        // that there are no more logs.
+        bool end_reached = true;
+        for (size_t i = 0; i < sizeof(LogEntry); i++) {
+            if (ptr[i] != 0xFF) end_reached = true;
+        }
+        if (end_reached) goto cleanup;
+
+        memcpy(&entry, ptr, sizeof(LogEntry));
+
+        // Check log CRC
+        uint8_t calculated_crc = CRC8(ptr, sizeof(LogEntry) - 1);
+        if (calculated_crc != entry.crc) {
+            SOAR_PRINT("FlashMap::LoadFromLogs() - Corrupt log entry found: invalid CRC\n");
+            goto cleanup;
+        }
+
+        // Perform actions with the entry
+        switch (entry.type) {
+            case LogType::Write: {
+                uint16_t logical;
+                uint16_t new_physical;
+                memcpy(&logical, &entry.bytes[0], 2);
+                memcpy(&new_physical, &entry.bytes[2], 2);
+
+                uint16_t cur_physical = physical_sector[logical];
+
+                uint16_t dequeued = sector_seq.Dequeue();
+
+                // A written sector should always be the sector that appears
+                // logically next in order unless that sector was full and
+                // needed to be relocated.
+                if (new_physical != dequeued) {
+                    int32_t next_free_idx = FindFirstFreeSector();
+
+                    // Find where the sector was relocated to.
+                    if (next_free_idx >= 0) {
+                        uint32_t next_free = is_free.Get(next_free_idx);
+
+                        if (new_physical != next_free) {
+                            SOAR_PRINT("FlashMap::LoadFromLogs() - Sector written out of sequence\n");
+                            goto cleanup;
+                        }
+                        
+                        is_free.Reset(next_free);
+                        UpdateLogicalSectorReference(dequeued, next_free);
+                    }
+                    else {
+                        SOAR_PRINT("FlashMap::LoadFromLogs() - Sector written when the chip was full?\n");
+                        goto cleanup;
+                    }
+                }
+
+                // The sector is in sequence, so this is a regular write.
+                else {
+                    // Check if this is the first time the logical sector has been mapped.
+                    if (cur_physical != 0) {
+                        is_stale.Set(cur_physical);
+                    }
+
+                    is_free.Reset(new_physical);
+                    physical_sector[logical] = new_physical;
+                }
+ 
+                break;
+            }
+
+            case LogType::Erase: {
+                uint16_t physical;
+                memcpy(&physical, &entry.bytes[0], 2);
+
+                is_stale.Reset(physical);
+                is_free.Set(physical);
+                break;
+            }
+
+            default:
+                SOAR_PRINT("FlashMap::LoadFromLogs() - Corrupt log entry found: invalid log type\n");
+                goto cleanup;
+        }
+        
+        log_idx++;
+        
+        ptr += sizeof(LogEntry);
+    } while (1);
+
+cleanup:;
+
+#undef check_and_flush_buf
+}
+
+template <class F>
+int32_t FlashMap<F>::FindFirstFreeSector(void) {
+    for (size_t i = 0; i < NUM_DATA_SECTORS_PHYSICAL; i++) {
+        if (sector_seq[i] == 1) {
+            return i;
+        }
+    }
+    
+    return -1;
+}
+
+template <class F>
+void FlashMap<F>::UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical) {
+    for (size_t i = 0; i < NUM_DATA_SECTORS_LOGICAL; i++) {
+        if (physical_sector[i] == old_physical) {
+            physical_sector[i] = new_physical;
+            return;
+        }
+    }
 }
 
 template <class F>

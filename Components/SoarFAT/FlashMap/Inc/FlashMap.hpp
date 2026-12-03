@@ -19,7 +19,6 @@
 
 #include "BitArray.hpp"
 #include "CircularBuffer.hpp"
-#include "Flash.hpp"
 
 #include <stdint.h>
 
@@ -55,8 +54,8 @@ private:
      * logging. Enum values are chosen to maximize Hamming distance.
      */
     enum class LogType : uint8_t {
-        LogWrite = 0xA5,
-        LogErase = 0x5A,
+        Write = 0xA5,
+        Erase = 0x5A,
     };
 
     /**
@@ -215,6 +214,23 @@ public:
     bool IsValid(void);
 
     /**
+     * Returns the logical sector size.
+     */
+    size_t GetSectorSizeBytes(void);
+
+    /**
+     * Writes the contents of buf to the given sector. It is expected that buf
+     * has a size equal to the return value of GetSectorSizeBytes()
+     */
+    int Write(const uint8_t *buf, uint32_t sector_address);
+
+    /**
+     * Reads the contents of the given sector into buf. It is expected that buf
+     * has a size equal to the return value of GetSectorSizeBytes()
+     */
+    int Read(uint8_t *buf, uint32_t sector_address);
+
+    /**
      * Erases the flash chip.
      */
     void EraseChip(void);
@@ -236,6 +252,20 @@ private:
      * flash into RAM.
      */
     void LoadMap(void);
+
+    /**
+     * Function called on initialization to commit all log entries from the
+     * flash into the loaded RAM map
+     */
+    void LoadFromLogs(void);
+
+    /**
+     * Returns the index of the first free sector in the sector_seq circular
+     * buffer.
+     */
+    int32_t FindFirstFreeSector(void);
+
+    void UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical);
 
     void PrintBuf(void);
 
