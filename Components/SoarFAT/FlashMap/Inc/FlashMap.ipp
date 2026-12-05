@@ -184,7 +184,7 @@ int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
     }
 
     uint16_t cur_physical = physical_sector[sector_address];
-    uint16_t new_physical = sector_seq.Dequeue(); 
+    uint16_t new_physical = sector_seq.Peek(); 
 
     LogEntry entry_write = { .type = LogType::Write };
     memcpy(&entry_write.bytes[0], &sector_address, 2);
@@ -204,7 +204,7 @@ int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
     WriteDataSector(data, new_physical);
 
     physical_sector[sector_address] = new_physical;
-    sector_seq.Enqueue(new_physical);
+    sector_seq.Enqueue(sector_seq.Dequeue());
 
     if (cur_physical != 0xFFFF) {
         EraseDataSector(cur_physical);
@@ -306,6 +306,80 @@ void FlashMap<F>::WriteInitialMap(MapLabel map) {
 }
 
 template <class F>
+void FlashMap<F>::CommitToMap(void) {
+    // Get the sequence number of the current map.
+    uint32_t cur_seq;
+    dev.Read((uint8_t *)&cur_seq, MapOffset(cur_map), 0, sizeof(cur_seq));
+    uint32_t new_seq = cur_seq + 1;
+
+    // Get the new map and erase it
+    cur_map = cur_map == MapLabel::MapA ? MapLabel::MapB : MapLabel::MapA;
+    size_t cur_map_offset = MapOffset(cur_map);
+    for (size_t i = 0; i < NUM_SECTORS_PER_MAP; i++) {
+        dev.EraseSector(cur_map_offset + i);
+    }
+
+    // Erase and commit to the map not currently being used.
+    size_t write_sector = MapOffset(cur_map);
+
+    uint32_t u32;
+    uint8_t *ptr = buf;
+
+// Writes the buffer to flash when it is full
+#define check_and_flush_buf(size) do {                                  \
+    if (static_cast<size_t>(ptr - buf) + size > F::SECTOR_SIZE_BYTES) { \
+        dev.Write(buf, write_sector++, 0, F::SECTOR_SIZE_BYTES);        \
+        ptr = buf;                                                      \
+    }                                                                   \
+} while (0)
+   
+    // Write the map sequence number to all 1's initially so that it can be 
+    // overwritten after the map is committed.
+    u32 = 0xFFFFFFFF;
+    ptr = BufPush(ptr, u32);
+
+    // Write logical to physical sector mappings.
+    for (size_t i = 0; i < NUM_DATA_SECTORS_LOGICAL; i++) { 
+        check_and_flush_buf(16);
+
+        ptr = BufPush(ptr, physical_sector[i]);
+    }
+
+    // Write free sector flags
+    for (size_t i = 0; i < is_free.BackingArraySize(); i++) {
+        check_and_flush_buf(32);
+
+        u32 = is_free.BackingArrayGetByte(i);
+        ptr = BufPush(ptr, u32);
+    }
+
+    // Mark stale sector flags
+    for (size_t i = 0; i < is_stale.BackingArraySize(); i++) {
+        check_and_flush_buf(32);
+
+        u32 = is_stale.BackingArrayGetByte(i);
+        ptr = BufPush(ptr, u32);
+    }
+
+    // Write the sector sequence queue
+    for (size_t i = 0; i < NUM_DATA_SECTORS_PHYSICAL; i++) {
+        check_and_flush_buf(16);
+
+        ptr = BufPush(ptr, sector_seq[i]);
+    }
+
+    // Write remaining data.
+    if (ptr - buf > 0) {
+       dev.Write(buf, write_sector++, 0, ptr - buf); 
+    }
+
+    // Finally write the new sequence number
+    dev.Write((uint8_t *)&new_seq, MapOffset(cur_map), 0, sizeof(new_seq));
+
+#undef check_and_flush_buf
+}
+
+template <class F>
 void FlashMap<F>::LoadMap(void) {
     uint32_t mapA_seq;
     uint32_t mapB_seq;
@@ -313,7 +387,17 @@ void FlashMap<F>::LoadMap(void) {
     dev.Read((uint8_t *)&mapB_seq, MapOffset(MapLabel::MapB), 0, sizeof(mapB_seq));
 
     // Determine which version of the metadata is active
-    cur_map = (mapA_seq > mapB_seq) ? MapLabel::MapA : MapLabel:: MapB;
+    if (mapA_seq > mapB_seq && mapA_seq != 0xFFFFFFFF) {
+        cur_map = MapLabel::MapA;
+    }
+    else if (mapB_seq != 0xFFFFFFFF) {
+        cur_map = MapLabel::MapB;
+    }
+    else {
+        SOAR_PRINT("FlashMap::LoadMap() - Map data corrupted.\n");
+        return;
+    }
+
     size_t read_sector = MapOffset(cur_map);
 
     // Read initial sector.
@@ -425,6 +509,7 @@ void FlashMap<F>::LoadFromLogs(void) {
                 // logically next in order unless that sector was full and
                 // needed to be relocated.
                 if (new_physical != seq_head) {
+                    SOAR_PRINT("Here: %d\n", seq_head);
                     int32_t next_free_idx = FindFirstFreeSector();
 
                     // Find where the sector was relocated to.
@@ -474,7 +559,7 @@ void FlashMap<F>::LoadFromLogs(void) {
                 goto cleanup;
         }
         
-        log_idx++;
+        log_idx = (log_idx + 1) % (NUM_LOG_SECTORS * F::SECTOR_SIZE_BYTES / sizeof(LogEntry));
         
         ptr += sizeof(LogEntry);
     } while (1);
@@ -500,17 +585,33 @@ void FlashMap<F>::EraseDataSector(uint16_t sector_address) {
 }
 
 template <class F>
-void FlashMap<F>::AppendLog(LogEntry *entry) {
+void FlashMap<F>::AppendLog(LogEntry *entry) { 
     size_t cur_bytes = log_idx * sizeof(LogEntry);
 
     size_t sector_address = LOG_SECTOR_OFFSET + cur_bytes / F::SECTOR_SIZE_BYTES;
     size_t byte_offset = cur_bytes % F::SECTOR_SIZE_BYTES;
 
+    uint16_t next_log_idx = (log_idx + 1) % (NUM_LOG_SECTORS * F::SECTOR_SIZE_BYTES / sizeof(LogEntry));
+
+    // Commit state to the map when the log sectors are full.
+    if (log_idx == 0) {
+        CommitToMap();
+        
+        if (!IsErasedState(LOG_SECTOR_OFFSET)) {
+            dev.EraseSector(LOG_SECTOR_OFFSET);
+        }
+    }
+
+    // Erase the next sector in the log
+    if (byte_offset == 0 && !IsErasedState(LOG_SECTOR_OFFSET + next_log_idx)) {
+        dev.EraseSector(LOG_SECTOR_OFFSET + next_log_idx);
+    }
+
     entry->crc = CRC8((uint8_t *)entry, sizeof(LogEntry) - 1);
 
     dev.Write((uint8_t *)entry, sector_address, byte_offset, sizeof(LogEntry));
 
-    log_idx++;
+    log_idx = next_log_idx;
 }
 
 template <class F>
@@ -542,6 +643,13 @@ void FlashMap<F>::UpdateLogicalSectorReference(uint16_t old_physical, uint16_t n
     if (i >= 0) {
         physical_sector[i] = new_physical;
     }
+}
+
+template <class F>
+bool FlashMap<F>::IsErasedState(uint16_t sector_address) {
+    dev.Read(buf, sector_address, 0, F::SECTOR_SIZE_BYTES);
+
+    return buf[0] == 0xFF && memcmp(buf, buf + 1, F::SECTOR_SIZE_BYTES - 1);
 }
 
 template <class F>

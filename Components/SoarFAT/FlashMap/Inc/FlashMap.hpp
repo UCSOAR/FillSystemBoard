@@ -118,20 +118,20 @@ private:
      * The sector number of the first data sector.
      */
     static constexpr size_t DATA_SECTOR_OFFSET =
-        LOG_SECTOR_OFFSET + NUM_LOG_SECTORS;
-
-    /**
-     * The number of data sectors to reserve as empty space to increase
-     * performance with wear leveling.
-     */
-    static constexpr size_t NUM_OVERPROVISIONED_SECTORS = 0;
+        LOG_SECTOR_OFFSET + NUM_LOG_SECTORS; 
 
     /**
      * The number of physical sectors used for data storage.
      */
     static constexpr size_t NUM_DATA_SECTORS_PHYSICAL =
-        NUM_PHYSICAL_SECTORS -
-        DATA_SECTOR_OFFSET;
+        NUM_PHYSICAL_SECTORS - DATA_SECTOR_OFFSET;
+
+    /**
+     * The number of data sectors to reserve as empty space to increase
+     * performance with wear leveling.
+     */
+    static constexpr size_t NUM_OVERPROVISIONED_SECTORS =
+        NUM_DATA_SECTORS_PHYSICAL * 10 / 100; // 10%
 
     /**
      * The number of user-indexable logical sectors for data storage. Used for the index of
@@ -246,6 +246,12 @@ private:
     void WriteInitialMap(MapLabel map);
 
     /**
+     * Called when the log sectors are full and the data must be committed to the
+     * map.
+     */
+    void CommitToMap(void);
+
+    /**
      * Function called on initialization to load the current map metadata from
      * flash into RAM.
      */
@@ -279,6 +285,8 @@ private:
     int32_t FindLogicalSector(uint16_t physical_sector) const;
 
     void UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical);
+
+    bool IsErasedState(uint16_t sector_address);
 
     void PrintBuf(void) const;
 
