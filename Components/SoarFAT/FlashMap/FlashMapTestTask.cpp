@@ -11,6 +11,7 @@
  ************************************/
 
 #include "FlashMapTestTask.hpp"
+#include "CubeDefines.hpp"
 #include "FlashMap.hpp"
 
 #include "Flash.hpp"
@@ -70,8 +71,39 @@ void FlashMapTestTask::Run(void * pvParams)
     static FlashMX66XX& flash = FlashMX66XX::Inst();
     static FlashMap<FlashMX66XX> map(flash);
 
-    map.Init();
-    //map.Format();
+    bool format = false;
+    bool read = true;
+
+    if (format) {
+        map.Format();
+    }
+    else {
+        map.Init();
+
+        constexpr size_t n = map.GetSectorSizeBytes();
+
+        uint16_t lba = 100;
+        static uint8_t data[n];
+
+        if (read) {
+            map.Read(data, lba);
+
+            size_t i = 0;
+            while (i < n) {
+                for (size_t j = 0; j < 32; j++) {
+                    SOAR_PRINT("%02X ", data[i++]);
+                }
+                SOAR_PRINT("\n");
+            }
+        }
+        else {
+            for (size_t i = 0; i < n; i++) {
+                data[i] = i % 256;
+            }
+            map.Write(data, lba);
+            SOAR_PRINT("Done writing\n");
+        }
+    }
 
     while (1) {
         /* Process commands in blocking mode */

@@ -18,6 +18,7 @@
 
 #include <cstring>
 #include <stdint.h>
+#include <stdio.h>
 
 /************************************
  * PRIVATE MACROS AND DEFINES
@@ -59,6 +60,9 @@ void FlashMap<F>::Init(void) {
 
     LoadMap();
     LoadFromLogs();
+
+    dev.Read(buf, LOG_SECTOR_OFFSET, 0, F::SECTOR_SIZE_BYTES);
+    PrintBuf();
 
     initialized = true;
 }
@@ -106,7 +110,7 @@ bool FlashMap<F>::IsValid(void) {
     //    PrintBuf();
     //}
     dev.Read(buf, 0, 0, F::SECTOR_SIZE_BYTES);
-    PrintBuf();
+    //PrintBuf();
 
     uint32_t read_magic_number = (buf[3] << 24) |
                                  (buf[2] << 16) |
@@ -129,18 +133,109 @@ bool FlashMap<F>::IsValid(void) {
 }
 
 template <class F>
-size_t FlashMap<F>::GetSectorSizeBytes(void) {
+constexpr size_t FlashMap<F>::GetSectorSizeBytes(void) const {
     return F::SECTOR_SIZE_BYTES;
 }
 
 template <class F>
-int FlashMap<F>::Write(const uint8_t *buf, uint32_t sector_address) {
+int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
+    if (!initialized) return -1;
 
+    uint16_t seq_head = sector_seq[0];
+
+    // If the next physical sector in sequence is not free, its data must be
+    // relocated to the first free sector in queue.
+    if (is_free.Get(seq_head) == 0) {
+        size_t first_free_idx = FindFirstFreeSector();
+        uint16_t first_free = sector_seq[first_free_idx];
+
+        // Create the log entries before making any operations.
+        LogEntry relocate_write_entry = { .type = LogType::Write };
+        uint16_t logical = FindLogicalSector(seq_head);
+        memcpy(&relocate_write_entry.bytes[0], &logical, 2);
+        memcpy(&relocate_write_entry.bytes[2], &first_free, 2);
+
+        LogEntry relocate_erase_entry = { .type = LogType::Erase };
+        memcpy(&relocate_erase_entry.bytes[0], &seq_head, 2);
+
+        is_free.Reset(first_free);
+
+        // Read current sequence head into buf.
+        ReadDataSector(buf, seq_head);
+
+        // Append the log before the write to ensure all write are logged. If a
+        // sector is incorrectly labelled as not free, it will just be erased
+        // again, so that case is safe.
+        AppendLog(&relocate_write_entry);
+
+        // Write data to the newly found location
+        WriteDataSector(buf, first_free);
+
+        physical_sector[logical] = first_free;
+
+        // Erase old sequence head data
+        EraseDataSector(seq_head);
+
+        // Append the erase log after the erase to ensure that the sector is
+        // only labelled free after it is actually free.
+        AppendLog(&relocate_erase_entry);
+
+        is_free.Set(seq_head);
+    }
+
+    uint16_t cur_physical = physical_sector[sector_address];
+    uint16_t new_physical = sector_seq.Dequeue(); 
+
+    LogEntry entry_write = { .type = LogType::Write };
+    memcpy(&entry_write.bytes[0], &sector_address, 2);
+    memcpy(&entry_write.bytes[2], &new_physical, 2);
+
+    LogEntry entry_erase;
+    if (cur_physical != 0xFFFF) {
+        entry_erase = { .type = LogType::Erase };
+        memcpy(&entry_erase.bytes[0], &cur_physical, 2);
+        is_stale.Set(cur_physical);
+    } 
+
+    is_free.Reset(new_physical);
+
+    AppendLog(&entry_write);
+
+    WriteDataSector(data, new_physical);
+
+    physical_sector[sector_address] = new_physical;
+    sector_seq.Enqueue(new_physical);
+
+    if (cur_physical != 0xFFFF) {
+        EraseDataSector(cur_physical);
+
+        AppendLog(&entry_erase);
+
+        is_free.Set(cur_physical);
+        is_stale.Reset(cur_physical);
+    }
+
+    return 0;
 }
 
 template <class F>
-int FlashMap<F>::Read(uint8_t *buf, uint32_t sector_address) {
-    
+int FlashMap<F>::Read(uint8_t *data, uint32_t sector_address) const {
+    if (!initialized) return -1;
+    if (sector_address >= NUM_DATA_SECTORS_LOGICAL) return -1;
+
+    uint16_t physical = physical_sector[sector_address];
+    SOAR_PRINT("Physical: %d\n", physical);
+
+    // Returns all 1's (erased state) if the sector has not been written to
+    // yet.
+    if (physical == 0xFFFF) {
+        memset(data, 0xFF, F::SECTOR_SIZE_BYTES);
+        return 0;
+    }
+
+    ReadDataSector(data, physical);
+
+    return 0;
 }
 
 template <class F>
@@ -148,19 +243,6 @@ void FlashMap<F>::EraseChip(void) {
     SOAR_PRINT("FlashMap::EraseChip() - Chip erase started\n");
     dev.EraseChip();
     SOAR_PRINT("FlashMap::EraseChip() - Chip erase finished\n");
-}
-
-template <class F>
-uint32_t FlashMap<F>::NewSector(void) {
-    uint32_t h = HAL_GetTick();
-
-    h ^= h >> 16;
-	h *= 0x85ebca6b;
-	h ^= h >> 13;
-	h *= 0xc2b2ae35;
-	h ^= h >> 16;
-
-    return h % NUM_DATA_SECTORS_PHYSICAL;
 }
 
 template <class F>
@@ -183,8 +265,9 @@ void FlashMap<F>::WriteInitialMap(MapLabel map) {
     u32 = static_cast<uint32_t>(map);
     ptr = BufPush(ptr, u32);
 
-    // Write logical to physical sector mappings to 0.
-    u16 = 0;
+    // Write logical to physical sector mappings to all 1's by default, meaning
+    // no mapping.
+    u16 = 0xFFFF;
     for (size_t i = 0; i < NUM_DATA_SECTORS_LOGICAL; i++) { 
         check_and_flush_buf(16);
 
@@ -310,7 +393,10 @@ void FlashMap<F>::LoadFromLogs(void) {
         // that there are no more logs.
         bool end_reached = true;
         for (size_t i = 0; i < sizeof(LogEntry); i++) {
-            if (ptr[i] != 0xFF) end_reached = true;
+            if (ptr[i] != 0xFF) {
+                end_reached = false;
+                break;
+            }
         }
         if (end_reached) goto cleanup;
 
@@ -333,12 +419,12 @@ void FlashMap<F>::LoadFromLogs(void) {
 
                 uint16_t cur_physical = physical_sector[logical];
 
-                uint16_t dequeued = sector_seq.Dequeue();
+                uint16_t seq_head = sector_seq[0];
 
                 // A written sector should always be the sector that appears
                 // logically next in order unless that sector was full and
                 // needed to be relocated.
-                if (new_physical != dequeued) {
+                if (new_physical != seq_head) {
                     int32_t next_free_idx = FindFirstFreeSector();
 
                     // Find where the sector was relocated to.
@@ -351,7 +437,7 @@ void FlashMap<F>::LoadFromLogs(void) {
                         }
                         
                         is_free.Reset(next_free);
-                        UpdateLogicalSectorReference(dequeued, next_free);
+                        UpdateLogicalSectorReference(seq_head, next_free);
                     }
                     else {
                         SOAR_PRINT("FlashMap::LoadFromLogs() - Sector written when the chip was full?\n");
@@ -362,12 +448,13 @@ void FlashMap<F>::LoadFromLogs(void) {
                 // The sector is in sequence, so this is a regular write.
                 else {
                     // Check if this is the first time the logical sector has been mapped.
-                    if (cur_physical != 0) {
+                    if (cur_physical != 0xFFFF) {
                         is_stale.Set(cur_physical);
                     }
 
                     is_free.Reset(new_physical);
                     physical_sector[logical] = new_physical;
+                    sector_seq.Enqueue(sector_seq.Dequeue());
                 }
  
                 break;
@@ -398,7 +485,36 @@ cleanup:;
 }
 
 template <class F>
-int32_t FlashMap<F>::FindFirstFreeSector(void) {
+void FlashMap<F>::WriteDataSector(const uint8_t *data, uint16_t sector_address) {
+    dev.Write(data, sector_address + DATA_SECTOR_OFFSET, 0, F::SECTOR_SIZE_BYTES);
+}
+
+template <class F>
+void FlashMap<F>::ReadDataSector(uint8_t *data, uint16_t sector_address) const {
+    dev.Read(data, sector_address + DATA_SECTOR_OFFSET, 0, F::SECTOR_SIZE_BYTES);
+}
+
+template <class F>
+void FlashMap<F>::EraseDataSector(uint16_t sector_address) {
+    dev.EraseSector(sector_address + DATA_SECTOR_OFFSET);
+}
+
+template <class F>
+void FlashMap<F>::AppendLog(LogEntry *entry) {
+    size_t cur_bytes = log_idx * sizeof(LogEntry);
+
+    size_t sector_address = LOG_SECTOR_OFFSET + cur_bytes / F::SECTOR_SIZE_BYTES;
+    size_t byte_offset = cur_bytes % F::SECTOR_SIZE_BYTES;
+
+    entry->crc = CRC8((uint8_t *)entry, sizeof(LogEntry) - 1);
+
+    dev.Write((uint8_t *)entry, sector_address, byte_offset, sizeof(LogEntry));
+
+    log_idx++;
+}
+
+template <class F>
+int32_t FlashMap<F>::FindFirstFreeSector(void) const {
     for (size_t i = 0; i < NUM_DATA_SECTORS_PHYSICAL; i++) {
         if (sector_seq[i] == 1) {
             return i;
@@ -409,17 +525,27 @@ int32_t FlashMap<F>::FindFirstFreeSector(void) {
 }
 
 template <class F>
-void FlashMap<F>::UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical) {
+int32_t FlashMap<F>::FindLogicalSector(uint16_t physical) const {
     for (size_t i = 0; i < NUM_DATA_SECTORS_LOGICAL; i++) {
-        if (physical_sector[i] == old_physical) {
-            physical_sector[i] = new_physical;
-            return;
+        if (physical_sector[i] == physical) {
+            return i;
         }
+    }
+
+    return -1;
+}
+
+template <class F>
+void FlashMap<F>::UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical) {
+    int32_t i = FindLogicalSector(old_physical);
+    
+    if (i >= 0) {
+        physical_sector[i] = new_physical;
     }
 }
 
 template <class F>
-void FlashMap<F>::PrintBuf(void) {
+void FlashMap<F>::PrintBuf(void) const {
     size_t i = 0;
     while (i < F::SECTOR_SIZE_BYTES) {
         for (size_t j = 0; j < 32; j++) {

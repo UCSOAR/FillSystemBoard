@@ -216,31 +216,29 @@ public:
     /**
      * Returns the logical sector size.
      */
-    size_t GetSectorSizeBytes(void);
+    constexpr size_t GetSectorSizeBytes(void) const;
 
     /**
-     * Writes the contents of buf to the given sector. It is expected that buf
+     * Writes the contents of data to the given sector. It is expected that data
      * has a size equal to the return value of GetSectorSizeBytes()
+     *
+     * Returns 0 on success, or -1 on failure.
      */
-    int Write(const uint8_t *buf, uint32_t sector_address);
+    int Write(const uint8_t *data, uint32_t sector_address);
 
     /**
-     * Reads the contents of the given sector into buf. It is expected that buf
+     * Reads the contents of the given sector into data. It is expected that data 
      * has a size equal to the return value of GetSectorSizeBytes()
+     *
+     * Returns 0 on success, or -1 on failure.
      */
-    int Read(uint8_t *buf, uint32_t sector_address);
+    int Read(uint8_t *data, uint32_t sector_address) const;
 
     /**
      * Erases the flash chip.
      */
     void EraseChip(void);
 private:
-    /**
-     * Finds a new random physical sector using the MurmurHash3 mixer finalizer.
-     * See https://en.wikipedia.org/wiki/MurmurHash
-     */
-    uint32_t NewSector(void);
-
     /**
      * Function called when formatting to populate the initial mapping metadata
      * on flash.
@@ -259,15 +257,30 @@ private:
      */
     void LoadFromLogs(void);
 
+    void WriteDataSector(const uint8_t *data, uint16_t sector_address);
+
+    void ReadDataSector(uint8_t *data, uint16_t sector_address) const;
+
+    void EraseDataSector(uint16_t sector_address);
+
+    /**
+     * Appends the given log entry to the on-chip logging sectors.
+     *
+     * NOTE: this function will calculate the entry CRC.
+     */
+    void AppendLog(LogEntry *entry);
+
     /**
      * Returns the index of the first free sector in the sector_seq circular
      * buffer.
      */
-    int32_t FindFirstFreeSector(void);
+    int32_t FindFirstFreeSector(void) const;
+
+    int32_t FindLogicalSector(uint16_t physical_sector) const;
 
     void UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical);
 
-    void PrintBuf(void);
+    void PrintBuf(void) const;
 
     /**
      * Returns the physical sector number of the starting sector of a map.
