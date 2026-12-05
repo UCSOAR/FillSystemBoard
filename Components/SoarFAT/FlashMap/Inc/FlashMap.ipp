@@ -141,7 +141,7 @@ template <class F>
 int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
     if (!initialized) return -1;
 
-    uint16_t seq_head = sector_seq[0];
+    uint16_t seq_head = sector_seq.Peek();
 
     // If the next physical sector in sequence is not free, its data must be
     // relocated to the first free sector in queue.
@@ -419,7 +419,7 @@ void FlashMap<F>::LoadFromLogs(void) {
 
                 uint16_t cur_physical = physical_sector[logical];
 
-                uint16_t seq_head = sector_seq[0];
+                uint16_t seq_head = sector_seq.Peek();
 
                 // A written sector should always be the sector that appears
                 // logically next in order unless that sector was full and
@@ -516,7 +516,7 @@ void FlashMap<F>::AppendLog(LogEntry *entry) {
 template <class F>
 int32_t FlashMap<F>::FindFirstFreeSector(void) const {
     for (size_t i = 0; i < NUM_DATA_SECTORS_PHYSICAL; i++) {
-        if (sector_seq[i] == 1) {
+        if (is_free.Get(sector_seq[i]) == 1) {
             return i;
         }
     }

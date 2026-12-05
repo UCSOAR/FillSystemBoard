@@ -59,12 +59,16 @@ public:
         return ret;
     }
 
+    T& Peek(void) {
+        return storage[tail];
+    }
+
     T& operator[] (size_t i) {
         return const_cast<T&>(static_cast<const CircularBuffer&>(*this)[i]);
     }
 
     const T& operator[] (size_t i) const {
-        return storage[i];
+        return storage[(tail + i) % capacity];
     }
 };
 
