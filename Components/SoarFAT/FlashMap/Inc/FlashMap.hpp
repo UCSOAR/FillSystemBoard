@@ -235,6 +235,11 @@ public:
     int Read(uint8_t *data, uint32_t sector_address) const;
 
     /**
+     * Checks if the flash chip is busy writing or erasing.
+     */
+    bool IsBusy(void) const;
+
+    /**
      * Erases the flash chip.
      */
     void EraseChip(void);
@@ -263,10 +268,20 @@ private:
      */
     void LoadFromLogs(void);
 
+    /**
+     * Writes a sector of data to the physical address sector associated with
+     * the provided physical address index.
+     */
     void WriteDataSector(const uint8_t *data, uint16_t sector_address);
 
+    /**
+     * Reads a sector of data associated with the provided physical address index.
+     */
     void ReadDataSector(uint8_t *data, uint16_t sector_address) const;
 
+    /**
+     * Erases the data sector associated with the provided physical address index.
+     */
     void EraseDataSector(uint16_t sector_address);
 
     /**
@@ -282,12 +297,26 @@ private:
      */
     int32_t FindFirstFreeSector(void) const;
 
+    /**
+     * Returns the logical sector currently associated with the given physical
+     * sector, or -1 if there is none.
+     */
     int32_t FindLogicalSector(uint16_t physical_sector) const;
 
+    /**
+     * Updates the logical sector reference of the logical secotr currently
+     * associated with old_physical to new_physical.
+     */
     void UpdateLogicalSectorReference(uint16_t old_physical, uint16_t new_physical);
 
+    /**
+     * Checks if the physical sector is in an erased state (all 1's)
+     */
     bool IsErasedState(uint16_t sector_address);
 
+    /**
+     * Prints formatted contents of buf in an easily readable format.
+     */
     void PrintBuf(void) const;
 
     /**

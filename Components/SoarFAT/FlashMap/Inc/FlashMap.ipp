@@ -123,7 +123,7 @@ bool FlashMap<F>::IsValid(void) {
     SOAR_PRINT("NUM_DATA_SECTORS_LOGICAL: %d\n", NUM_DATA_SECTORS_LOGICAL);
     SOAR_PRINT("NUM_SECTORS_PER_MAP: %d\n", NUM_SECTORS_PER_MAP);
     SOAR_PRINT("Read CRC: %02X\n", read_crc);
-    SOAR_PRINT("Caclculated CRC: %02X\n", calculated_crc);
+    SOAR_PRINT("Calculated CRC: %02X\n", calculated_crc);
 
     if ((read_magic_number != MAGIC_NUMBER) || (read_crc != calculated_crc)) {
         return false;
@@ -224,7 +224,6 @@ int FlashMap<F>::Read(uint8_t *data, uint32_t sector_address) const {
     if (sector_address >= NUM_DATA_SECTORS_LOGICAL) return -1;
 
     uint16_t physical = physical_sector[sector_address];
-    SOAR_PRINT("Physical: %d\n", physical);
 
     // Returns all 1's (erased state) if the sector has not been written to
     // yet.
@@ -237,6 +236,11 @@ int FlashMap<F>::Read(uint8_t *data, uint32_t sector_address) const {
 
     return 0;
 }
+
+template <class F>
+bool FlashMap<F>::IsBusy(void) const {
+    return dev.IsBusy();
+};
 
 template <class F>
 void FlashMap<F>::EraseChip(void) {
@@ -509,7 +513,6 @@ void FlashMap<F>::LoadFromLogs(void) {
                 // logically next in order unless that sector was full and
                 // needed to be relocated.
                 if (new_physical != seq_head) {
-                    SOAR_PRINT("Here: %d\n", seq_head);
                     int32_t next_free_idx = FindFirstFreeSector();
 
                     // Find where the sector was relocated to.

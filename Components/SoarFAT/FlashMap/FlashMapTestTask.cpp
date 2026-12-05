@@ -73,6 +73,7 @@ void FlashMapTestTask::Run(void * pvParams)
 
     bool format = false;
     bool read = true;
+    uint16_t lba = 101;
 
     if (format) {
         map.Format();
@@ -82,7 +83,6 @@ void FlashMapTestTask::Run(void * pvParams)
 
         constexpr size_t n = map.GetSectorSizeBytes();
 
-        uint16_t lba = 100;
         static uint8_t data[n];
 
         if (read) {
