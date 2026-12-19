@@ -2,18 +2,19 @@
 #include "diskio.h"
 
 #include "FatFsFlashBridge.h"
+#include "FatFsFlashHandle.h"
 
 #include <stdbool.h>
 
 typedef struct FatFsDevice {
-    FatFsFlashHandle handle;
+    FatFsFlash *handle;
     bool configured;
     bool initialized;
 } FatFsDevice;
 
 static FatFsDevice devs[FF_VOLUMES];
 
-int FatFsFlashBridgeConfigure(FatFsFlashHandle handle, BYTE pdrv) {
+int FatFsFlashBridgeConfigure(FatFsFlash *handle, BYTE pdrv) {
     if (pdrv >= FF_VOLUMES) return -1;
 
     devs[pdrv].handle = handle;
@@ -23,7 +24,7 @@ int FatFsFlashBridgeConfigure(FatFsFlashHandle handle, BYTE pdrv) {
     return 0;
 }
 
-DSTATUS disk_status (BYTE pdrv) {
+DSTATUS disk_status(BYTE pdrv) {
     DSTATUS ret = 0x00;
 
     if (!devs[pdrv].initialized) {
@@ -33,8 +34,9 @@ DSTATUS disk_status (BYTE pdrv) {
     return ret;
 }
 
-DSTATUS disk_initialize (BYTE pdrv) {
+DSTATUS disk_initialize(BYTE pdrv) {
     if (pdrv >= FF_VOLUMES) return STA_NOINIT;
+    if (devs[pdrv].initialized) return disk_status(pdrv);
 
     int result = 0;
 
@@ -81,7 +83,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
             ret = RES_PARERR;
         }
         else {
-            result = FatFsFlash_Read(dev->handle, buff, sector);
+            result = FatFsFlash_Read(dev->handle, buff, sector, count);
 
             if (result < 0) {
                 ret = RES_ERROR;

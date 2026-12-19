@@ -12,7 +12,7 @@
 
 #include "ff.h"
 #include "FatFsFlash.hpp"
-#include "FatFsFlashBridge.h"
+#include "FatFsFlashHandle.h"
 
 #include <stddef.h>
 
@@ -34,28 +34,28 @@
 
 extern "C" {
 
-int FatFsFlash_Init(FatFsFlashHandle handle) {
-    return ((FatFsFlash *)handle)->Init();
+int FatFsFlash_Init(FatFsFlash *handle) {
+    return handle->Init();
 }
 
-int FatFsFlash_Write(FatFsFlashHandle handle, const BYTE *buff, LBA_t sector, UINT count) {
-    return ((FatFsFlash *)handle)->Write(buff, sector, count);
+int FatFsFlash_Write(FatFsFlash *handle, const BYTE *buff, LBA_t sector, UINT count) {
+    return handle->Write(buff, sector, count);
 }
 
-int FatFsFlash_Read(FatFsFlashHandle handle, BYTE *buff, LBA_t sector) {
-    return ((FatFsFlash *)handle)->Read(buff, sector);
+int FatFsFlash_Read(FatFsFlash *handle, BYTE *buff, LBA_t sector, UINT count) {
+    return handle->Read(buff, sector, count);
 }
 
-size_t FatFsFlash_GetSectorCount(FatFsFlashHandle handle) {
-    return ((FatFsFlash *)handle)->GetSectorCount();
+LBA_t FatFsFlash_GetSectorCount(FatFsFlash *handle) {
+    return handle->GetSectorCount();
 }
 
-size_t FatFsFlash_GetSectorSize(FatFsFlashHandle handle) {
-    return ((FatFsFlash *)handle)->GetSectorSize();
+WORD FatFsFlash_GetSectorSize(FatFsFlash *handle) {
+    return handle->GetSectorSize();
 }
 
-size_t FatFsFlash_GetBlockSize(FatFsFlashHandle handle) {
-    return ((FatFsFlash *)handle)->GetBlockSize();
+DWORD FatFsFlash_GetBlockSize(FatFsFlash *handle) {
+    return handle->GetBlockSize();
 }
 
 }

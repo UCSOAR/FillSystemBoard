@@ -37,8 +37,7 @@ private:
     FlashMap<F>& dev;
 public:
     FlashMapFatFsFlash(FlashMap<F> &dev)
-        : FatFsFlash(dev.GetSectorCount(), dev.GetSectorSizeBytes(),
-                     dev.GetSectorSizeBytes()),
+        : FatFsFlash(dev.GetSectorCount(), dev.GetSectorSizeBytes(), 1),
         dev(dev) {}
 
     int Init(void) {
@@ -48,11 +47,25 @@ public:
     };
 
     int Write(const BYTE *buff, LBA_t sector, UINT count) {
-        return dev.Write(buff, sector);
+        int ret = 0;
+
+        for (UINT i = 0; i < count; i++) {
+            ret = dev.Write(buff, sector + i);
+            if (ret < 0) break;
+        }
+
+        return ret;
     };
 
-    int Read(BYTE *buff, LBA_t sector) {
-        return dev.Read(buff, sector);
+    int Read(BYTE *buff, LBA_t sector, UINT count) {
+        int ret = 0;
+
+        for (UINT i = 0; i < count; i++) {
+            ret = dev.Read(buff, sector + i);
+            if (ret < 0) break;
+        }
+
+        return ret;
     };
 };
 

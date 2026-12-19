@@ -33,11 +33,11 @@
 
 class FatFsFlash {
 protected:
-    size_t sector_count;
-    size_t sector_size;
-    size_t block_size;
+    LBA_t sector_count;
+    WORD sector_size;
+    DWORD block_size;
 
-    FatFsFlash(size_t sector_count, size_t sector_size, size_t block_size)
+    FatFsFlash(LBA_t sector_count, WORD sector_size, DWORD block_size)
         : sector_count(sector_count), sector_size(sector_size),
           block_size(block_size) {}
 
@@ -46,11 +46,11 @@ public:
 
     virtual int Init(void) = 0;
     virtual int Write(const BYTE *buff, LBA_t sector, UINT count) = 0;
-    virtual int Read(BYTE *buff, LBA_t sector) = 0;
+    virtual int Read(BYTE *buff, LBA_t sector, UINT count) = 0;
 
-    size_t GetSectorCount(void) const { return sector_count; }
-    size_t GetSectorSize(void) const { return sector_size; }
-    size_t GetBlockSize(void) const { return block_size; }
+    LBA_t GetSectorCount(void) const { return sector_count; }
+    WORD GetSectorSize(void) const { return sector_size; }
+    DWORD GetBlockSize(void) const { return block_size; }
 };
 
 /************************************
