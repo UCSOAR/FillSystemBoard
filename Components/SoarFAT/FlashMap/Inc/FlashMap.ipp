@@ -61,8 +61,8 @@ void FlashMap<F>::Init(void) {
     LoadMap();
     LoadFromLogs();
 
-    dev.Read(buf, LOG_SECTOR_OFFSET, 0, F::SECTOR_SIZE_BYTES);
-    PrintBuf();
+    //dev.Read(buf, LOG_SECTOR_OFFSET, 0, F::SECTOR_SIZE_BYTES);
+    //PrintBuf();
 
     initialized = true;
 }
@@ -120,10 +120,10 @@ bool FlashMap<F>::IsValid(void) {
     uint8_t read_crc = buf[25];
     uint8_t calculated_crc = CRC8(buf, 25);
 
-    SOAR_PRINT("NUM_DATA_SECTORS_LOGICAL: %d\n", NUM_DATA_SECTORS_LOGICAL);
-    SOAR_PRINT("NUM_SECTORS_PER_MAP: %d\n", NUM_SECTORS_PER_MAP);
-    SOAR_PRINT("Read CRC: %02X\n", read_crc);
-    SOAR_PRINT("Calculated CRC: %02X\n", calculated_crc);
+    //SOAR_PRINT("NUM_DATA_SECTORS_LOGICAL: %d\n", NUM_DATA_SECTORS_LOGICAL);
+    //SOAR_PRINT("NUM_SECTORS_PER_MAP: %d\n", NUM_SECTORS_PER_MAP);
+    //SOAR_PRINT("Read CRC: %02X\n", read_crc);
+    //SOAR_PRINT("Calculated CRC: %02X\n", calculated_crc);
 
     if ((read_magic_number != MAGIC_NUMBER) || (read_crc != calculated_crc)) {
         return false;
@@ -195,6 +195,8 @@ int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
     memcpy(&entry_write.bytes[0], &sector_address, 2);
     memcpy(&entry_write.bytes[2], &new_physical, 2);
 
+    // If this isn't the first time the logical sector was mapped, erase the
+    // previous sector.
     LogEntry entry_erase;
     if (cur_physical != 0xFFFF) {
         entry_erase = { .type = LogType::Erase };

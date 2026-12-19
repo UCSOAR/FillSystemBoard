@@ -18,7 +18,6 @@
 #include "FlashMapFatFsFlash.hpp"
 #include "FatFsFlashBridge.h"
 #include "ff.h"
-#include "diskio.h"
 #include "SystemDefines.hpp"
 
 /************************************
@@ -74,12 +73,12 @@ void FlashMapTestTask::Run(void * pvParams)
     static FlashMX66XX& flash = FlashMX66XX::Inst();
     static FlashMap<FlashMX66XX> map(flash);
     static FlashMapFatFsFlash<FlashMX66XX> fatfs(map);
+
     static FATFS fs;
     static FIL fil;
-    FRESULT res;
     UINT bw;
     static BYTE work[FF_MAX_SS]; 
-    static BYTE buff[FF_MAX_SS];
+    static BYTE buf[128];
 
     bool format = false;
     bool read = true;
@@ -90,52 +89,25 @@ void FlashMapTestTask::Run(void * pvParams)
     }
     else {
         FatFsFlashBridgeConfigure(&fatfs, 0);
-        SOAR_PRINT("FatFs start\n");
 
-        //static BYTE wbuf[4096], rbuf[4096];
-        //for (int i = 0; i < 4096; i++) wbuf[i] = (BYTE)(i * 7 + 1);
+        //SOAR_PRINT("f_mkfs: %d\n", f_mkfs("", NULL, work, FF_MAX_SS));
 
-        //DSTATUS s = disk_initialize(0);
-        //SOAR_PRINT("init status=%d\n", s);
-        //DRESULT w = disk_write(0, wbuf, 100, 1);
-        //DRESULT r = disk_read(0, rbuf, 100, 1);
-        //SOAR_PRINT("w=%d r=%d match=%d\n", w, r, memcmp(wbuf, rbuf, 4096) == 0);
+        SOAR_PRINT("f_mount: %d\n", f_mount(&fs, "", 1));
+ 
+        SOAR_PRINT("f_open: %d\n", f_open(&fil, "test2.txt", FA_CREATE_ALWAYS | FA_WRITE)); 
+        SOAR_PRINT("f_write: %d\n", f_write(&fil, "test2\n", 6, &bw));
+        SOAR_PRINT("f_printf: %d\n", f_printf(&fil, "%d * %d = %d\n", 5, 5, 5 * 5));
+        SOAR_PRINT("f_close: %d\n", f_close(&fil));
+        
+        SOAR_PRINT("f_open: %d\n", f_open(&fil, "test2.txt", FA_READ));
+        SOAR_PRINT("f_read: %d\n", f_read(&fil, buf, 128, &bw));
+        buf[bw] = 0;
+        SOAR_PRINT((char *)buf);   
+        SOAR_PRINT("f_close: %d\n", f_close(&fil));
 
-        //SOAR_PRINT("first bytes: %02X %02X %02X %02X\n", rbuf[0], rbuf[1], rbuf[2], rbuf[3]);
-        //int first_diff = -1;
-        //for (int i = 0; i < 4096; i++) if (rbuf[i] != wbuf[i]) { first_diff = i; break; }
-        //SOAR_PRINT("first_diff=%d\n", first_diff);
+        SOAR_PRINT("f_unmount: %d\n", f_unmount(""));
 
-        res = f_mkfs("", NULL, work, FF_MAX_SS);
-        if (res) SOAR_PRINT("f_mkfs err: %d\n", res);
-        else SOAR_PRINT("f_mkfs done\n", res);
 
-        res = f_mount(&fs, "", 1);
-        if (res) SOAR_PRINT("f_mount err: %d\n", res);
-        else SOAR_PRINT("f_mount done\n");
-
-        res = f_open(&fil, "test.txt", FA_CREATE_NEW | FA_WRITE);
-        if (res) SOAR_PRINT("f_open err: %d\n", res);
-        else SOAR_PRINT("f_open done\n");
-
-        res = f_write(&fil, "Plest\n", 6, &bw);
-        if (res) SOAR_PRINT("f_write err: %d\n", res);
-        else SOAR_PRINT("f_write done\n");
-
-        f_close(&fil);
-        SOAR_PRINT("f_close done\n");
-
-        res = f_open(&fil, "test.txt", FA_READ);
-        if (res) SOAR_PRINT("f_open err: %d\n", res);
-        else SOAR_PRINT("f_open done\n");
-
-        res = f_read(&fil, buff, 6, &bw);
-        buff[6] = 0;
-        if (res) SOAR_PRINT("f_read err: %d\n", res);
-        else SOAR_PRINT("f_read done: %s\n", buff); 
-
-        f_unmount("");
-        SOAR_PRINT("f_unmount done\n");
 
         //map.Init();
 
