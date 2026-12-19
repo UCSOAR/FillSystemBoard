@@ -138,6 +138,11 @@ constexpr size_t FlashMap<F>::GetSectorSizeBytes(void) const {
 }
 
 template <class F>
+constexpr size_t FlashMap<F>::GetSectorCount(void) const {
+    return NUM_DATA_SECTORS_LOGICAL;
+}
+
+template <class F>
 int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
     if (!initialized) return -1;
 

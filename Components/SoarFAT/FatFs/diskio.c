@@ -1,0 +1,176 @@
+#include "ff.h"
+#include "diskio.h"
+
+#include "FatFsFlashBridge.h"
+
+#include <stdbool.h>
+
+typedef struct FatFsDevice {
+    FatFsFlashHandle handle;
+    bool configured;
+    bool initialized;
+} FatFsDevice;
+
+static FatFsDevice devs[FF_VOLUMES];
+
+int FatFsFlashBridgeConfigure(FatFsFlashHandle handle, BYTE pdrv) {
+    if (pdrv >= FF_VOLUMES) return -1;
+
+    devs[pdrv].handle = handle;
+    devs[pdrv].configured = true;
+    devs[pdrv].initialized = 0;
+
+    return 0;
+}
+
+DSTATUS disk_status (BYTE pdrv) {
+    DSTATUS ret = 0x00;
+
+    if (!devs[pdrv].initialized) {
+        ret |= STA_NOINIT;
+    }
+
+    return ret;
+}
+
+DSTATUS disk_initialize (BYTE pdrv) {
+    if (pdrv >= FF_VOLUMES) return STA_NOINIT;
+
+    int result = 0;
+
+    FatFsDevice *dev = &devs[pdrv];
+
+    if (!dev->configured) {
+        result = -1;
+    }
+
+    if (result >= 0) {
+        result = FatFsFlash_Init(dev->handle);
+    }
+
+    if (result >= 0) {
+        dev->initialized = true;
+    }
+
+    return disk_status(pdrv); 
+}
+
+DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
+    if (pdrv >= FF_VOLUMES) return RES_PARERR;
+
+    DRESULT ret = RES_OK;
+    int result;
+
+    FatFsDevice *dev = &devs[pdrv];  
+
+    if (disk_status(pdrv) & STA_NOINIT) {
+        ret = RES_NOTRDY;
+    } 
+
+    if (ret == RES_OK) {
+        // Check the provided sector and count work
+        LBA_t sector_count;
+        disk_ioctl(pdrv, GET_SECTOR_COUNT, &sector_count);
+        if (sector + count > sector_count) {
+            ret = RES_PARERR;
+        }
+    }
+
+    if (ret == RES_OK) {
+        if (count == 0) {
+            ret = RES_PARERR;
+        }
+        else {
+            result = FatFsFlash_Read(dev->handle, buff, sector);
+
+            if (result < 0) {
+                ret = RES_ERROR;
+            }
+        }
+    }
+
+    return ret;
+}
+
+#if FF_FS_READONLY == 0
+
+DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
+    if (pdrv >= FF_VOLUMES) return RES_PARERR;
+
+    DRESULT ret = RES_OK;
+    int result;
+
+    FatFsDevice *dev = &devs[pdrv];  
+
+    if (disk_status(pdrv) & STA_NOINIT) {
+        ret = RES_NOTRDY;
+    } 
+
+    if (ret == RES_OK) {
+        // Check the provided sector and count work
+        LBA_t sector_count;
+        disk_ioctl(pdrv, GET_SECTOR_COUNT, &sector_count);
+        if (sector + count > sector_count) {
+            ret = RES_PARERR;
+        }
+    }
+
+    if (ret == RES_OK) {
+        if (count == 0) {
+            ret = RES_PARERR;
+        }
+        else {
+            result = FatFsFlash_Write(dev->handle, buff, sector, count);
+
+            if (result < 0) {
+                ret = RES_ERROR;
+            }
+        }
+    }
+
+    return ret;
+}
+
+#endif
+
+DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) { 
+    if (pdrv >= FF_VOLUMES) return RES_PARERR;
+
+    DRESULT ret = RES_OK;
+
+    FatFsDevice *dev = &devs[pdrv];
+
+    if (disk_status(pdrv) & STA_NOINIT) {
+        ret = RES_NOTRDY;
+    }
+
+    if (ret == RES_OK) {
+        switch (cmd) {
+            case CTRL_SYNC:
+                // Do nothing, because the FatFsFlash should wait for write completion.
+                break;
+
+            case GET_SECTOR_COUNT:
+                *(LBA_t *)buff = FatFsFlash_GetSectorCount(dev->handle);
+                break;
+
+            case GET_SECTOR_SIZE:
+                *(WORD *)buff = FatFsFlash_GetSectorSize(dev->handle);
+                break;
+
+            case GET_BLOCK_SIZE:
+                *(DWORD *)buff = FatFsFlash_GetBlockSize(dev->handle);
+                break;
+
+            case CTRL_TRIM:
+                // Do nothing, because it is not supported.
+                break;
+
+            default:
+                ret = RES_PARERR;
+                break;
+        }
+    }
+
+    return ret;
+}

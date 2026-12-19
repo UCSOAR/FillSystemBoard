@@ -219,6 +219,11 @@ public:
     constexpr size_t GetSectorSizeBytes(void) const;
 
     /**
+     * Returns the number of logical data sectors.
+     */
+    constexpr size_t GetSectorCount(void) const;
+
+    /**
      * Writes the contents of data to the given sector. It is expected that data
      * has a size equal to the return value of GetSectorSizeBytes()
      *

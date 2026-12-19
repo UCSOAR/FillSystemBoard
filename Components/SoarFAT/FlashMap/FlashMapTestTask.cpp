@@ -73,7 +73,7 @@ void FlashMapTestTask::Run(void * pvParams)
 
     bool format = false;
     bool read = true;
-    uint16_t lba = 101;
+    uint16_t lba = 100;
 
     if (format) {
         map.Format();
