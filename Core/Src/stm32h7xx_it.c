@@ -61,6 +61,7 @@ volatile uint32_t g_hardfault_shcsr = 0;
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
+extern ETH_HandleTypeDef heth;
 extern FDCAN_HandleTypeDef hfdcan1;
 extern TIM_HandleTypeDef htim5;
 
@@ -92,6 +93,11 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+	g_hardfault_cfsr  = SCB->CFSR;
+	g_hardfault_hfsr  = SCB->HFSR;
+	g_hardfault_bfar  = SCB->BFAR;
+	g_hardfault_mmfar = SCB->MMFAR;
+	__BKPT(0);
 
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
@@ -220,6 +226,20 @@ void UART5_IRQHandler(void)
   /* USER CODE BEGIN UART5_IRQn 1 */
 
   /* USER CODE END UART5_IRQn 1 */
+}
+
+/**
+  * @brief This function handles Ethernet global interrupt.
+  */
+void ETH_IRQHandler(void)
+{
+  /* USER CODE BEGIN ETH_IRQn 0 */
+
+  /* USER CODE END ETH_IRQn 0 */
+  HAL_ETH_IRQHandler(&heth);
+  /* USER CODE BEGIN ETH_IRQn 1 */
+
+  /* USER CODE END ETH_IRQn 1 */
 }
 
 /* USER CODE BEGIN 1 */

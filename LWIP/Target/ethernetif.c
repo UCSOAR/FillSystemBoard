@@ -57,6 +57,7 @@
 /* ETH_RX_BUFFER_SIZE parameter is defined in lwipopts.h */
 
 /* USER CODE BEGIN 1 */
+volatile uint32_t dbg_tx_out, dbg_tx_cplt, dbg_rx_cplt, dbg_rx_link, dbg_rx_in, dbg_rx_in_err;
 
 /* USER CODE END 1 */
 
@@ -104,25 +105,25 @@ LWIP_MEMPOOL_DECLARE(RX_POOL, ETH_RX_BUFFER_CNT, sizeof(RxBuff_t), "Zero-copy RX
 static uint8_t RxAllocStatus;
 #if defined ( __ICCARM__ ) /*!< IAR Compiler */
 
-#pragma location=0x30000000
+#pragma location=0x30040000
 ETH_DMADescTypeDef  DMARxDscrTab[ETH_RX_DESC_CNT]; /* Ethernet Rx DMA Descriptors */
-#pragma location=0x30000080
+#pragma location=0x30040100
 ETH_DMADescTypeDef  DMATxDscrTab[ETH_TX_DESC_CNT]; /* Ethernet Tx DMA Descriptors */
 
 #elif defined ( __CC_ARM )  /* MDK ARM Compiler */
 
-__attribute__((at(0x30000000))) ETH_DMADescTypeDef  DMARxDscrTab[ETH_RX_DESC_CNT]; /* Ethernet Rx DMA Descriptors */
-__attribute__((at(0x30000080))) ETH_DMADescTypeDef  DMATxDscrTab[ETH_TX_DESC_CNT]; /* Ethernet Tx DMA Descriptors */
+__attribute__((at(0x30040000))) ETH_DMADescTypeDef  DMARxDscrTab[ETH_RX_DESC_CNT]; /* Ethernet Rx DMA Descriptors */
+__attribute__((at(0x30040100))) ETH_DMADescTypeDef  DMATxDscrTab[ETH_TX_DESC_CNT]; /* Ethernet Tx DMA Descriptors */
 
 #elif defined ( __GNUC__ ) /* GNU Compiler */
 
-extern ETH_DMADescTypeDef DMARxDscrTab[ETH_RX_DESC_CNT] __attribute__((section(".RxDecripSection"))); /* Ethernet Rx DMA Descriptors */
-extern ETH_DMADescTypeDef DMATxDscrTab[ETH_TX_DESC_CNT] __attribute__((section(".TxDecripSection")));   /* Ethernet Tx DMA Descriptors */
+ETH_DMADescTypeDef DMARxDscrTab[ETH_RX_DESC_CNT] __attribute__((section(".RxDecripSection"))); /* Ethernet Rx DMA Descriptors */
+ETH_DMADescTypeDef DMATxDscrTab[ETH_TX_DESC_CNT] __attribute__((section(".TxDecripSection")));   /* Ethernet Tx DMA Descriptors */
 
 #endif
 
 #if defined ( __ICCARM__ ) /*!< IAR Compiler */
-#pragma location = 0x30000100
+#pragma location = 0x30040200
 extern u8_t memp_memory_RX_POOL_base[];
 
 #elif defined ( __CC_ARM ) /* MDK ARM Compiler */
@@ -140,8 +141,8 @@ osSemaphoreId RxPktSemaphore = NULL;   /* Semaphore to signal incoming packets *
 osSemaphoreId TxPktSemaphore = NULL;   /* Semaphore to signal transmit packet complete */
 
 /* Global Ethernet handle */
-extern ETH_HandleTypeDef heth;
-extern ETH_TxPacketConfig TxConfig;
+ETH_HandleTypeDef heth;
+ETH_TxPacketConfig TxConfig;
 
 /* Private function prototypes -----------------------------------------------*/
 static void ethernetif_input(void const * argument);
@@ -163,6 +164,7 @@ void pbuf_free_custom(struct pbuf *p);
   */
 void HAL_ETH_RxCpltCallback(ETH_HandleTypeDef *handlerEth)
 {
+  dbg_rx_cplt++;
   osSemaphoreRelease(RxPktSemaphore);
 }
 /**
@@ -172,6 +174,7 @@ void HAL_ETH_RxCpltCallback(ETH_HandleTypeDef *handlerEth)
   */
 void HAL_ETH_TxCpltCallback(ETH_HandleTypeDef *handlerEth)
 {
+  dbg_tx_cplt++;
   osSemaphoreRelease(TxPktSemaphore);
 }
 /**
@@ -188,6 +191,36 @@ void HAL_ETH_ErrorCallback(ETH_HandleTypeDef *handlerEth)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_ETH_MspInit(ETH_HandleTypeDef *ethHandle)
+{
+  GPIO_InitTypeDef g = {0};
+  if (ethHandle->Instance == ETH)
+  {
+    __HAL_RCC_SYSCFG_CLK_ENABLE();      /* needed for RMII mode select */
+    __HAL_RCC_ETH1MAC_CLK_ENABLE();
+    __HAL_RCC_ETH1TX_CLK_ENABLE();
+    __HAL_RCC_ETH1RX_CLK_ENABLE();
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOG_CLK_ENABLE();
+
+    g.Mode = GPIO_MODE_AF_PP;
+    g.Pull = GPIO_NOPULL;
+    g.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    g.Alternate = GPIO_AF11_ETH;
+
+    g.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7;      /* PA1 REF_CLK, PA2 MDIO, PA7 CRS_DV */
+    HAL_GPIO_Init(GPIOA, &g);
+    g.Pin = GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5;      /* PC1 MDC, PC4 RXD0, PC5 RXD1 */
+    HAL_GPIO_Init(GPIOC, &g);
+    g.Pin = GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13;   /* PB11 TX_EN, PB12 TXD0, PB13 TXD1 */
+    HAL_GPIO_Init(GPIOB, &g);
+
+    HAL_NVIC_SetPriority(ETH_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(ETH_IRQn);
+  }
+}
 
 /* USER CODE END 4 */
 
@@ -287,6 +320,12 @@ static void low_level_init(struct netif *netif)
   if (hal_eth_init_status == HAL_OK)
   {
 /* USER CODE BEGIN low_level_init Code 2 for User BSP */
+ETH_MACConfigTypeDef macConf;
+HAL_ETH_GetMACConfig(&heth, &macConf);
+macConf.DuplexMode = ETH_FULLDUPLEX_MODE;
+macConf.Speed      = ETH_SPEED_100M;
+HAL_ETH_SetMACConfig(&heth, &macConf);
+HAL_ETH_Start_IT(&heth);
 
 /* USER CODE END low_level_init Code 2 for User BSP */
 
@@ -320,6 +359,7 @@ static void low_level_init(struct netif *netif)
 
 static err_t low_level_output(struct netif *netif, struct pbuf *p)
 {
+  dbg_tx_out++;
   uint32_t i = 0U;
   struct pbuf *q = NULL;
   err_t errval = ERR_OK;
@@ -425,8 +465,10 @@ static void ethernetif_input(void const * argument)
         p = low_level_input( netif );
         if (p != NULL)
         {
+          dbg_rx_in++;
           if (netif->input( p, netif) != ERR_OK )
           {
+            dbg_rx_in_err++;
             pbuf_free(p);
           }
         }
@@ -601,7 +643,7 @@ void HAL_ETH_RxAllocateCallback(uint8_t **buff)
 void HAL_ETH_RxLinkCallback(void **pStart, void **pEnd, uint8_t *buff, uint16_t Length)
 {
 /* USER CODE BEGIN HAL ETH RxLinkCallback */
-
+  dbg_rx_link++; // i added
   struct pbuf **ppStart = (struct pbuf **)pStart;
   struct pbuf **ppEnd = (struct pbuf **)pEnd;
   struct pbuf *p = NULL;

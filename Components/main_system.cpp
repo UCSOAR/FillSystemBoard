@@ -26,21 +26,20 @@ namespace Driver {
     UARTDriver uart5(UART5);
 }
 
-extern "C" {
-    #include "lwip.h"
-}
-
 /* Interface Functions ------------------------------------------------------------*/
 /**
  * @brief Main function interface, called inside main.cpp before os initialization takes place.
 */
 void run_main() {
-    MX_LWIP_Init();
     
     // Init Tasks
 	UARTTask::Inst().InitTask();
 	CubeTask::Inst().InitTask();
 	DebugTask::Inst().InitTask();
+
+    #ifdef ETH
+    SOAR_PRINT("\nETH DEFINED\n");
+    #endif
 
     // Print System Boot Info : Warning, don't queue more than 10 prints before scheduler starts
     SOAR_PRINT("\n-- CUBE SYSTEM --\n");
