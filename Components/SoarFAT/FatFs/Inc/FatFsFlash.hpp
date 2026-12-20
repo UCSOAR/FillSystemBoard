@@ -47,6 +47,7 @@ public:
     virtual int Init(void) = 0;
     virtual int Write(const BYTE *buff, LBA_t sector, UINT count) = 0;
     virtual int Read(BYTE *buff, LBA_t sector, UINT count) = 0;
+    virtual void Sync(void) = 0;
 
     LBA_t GetSectorCount(void) const { return sector_count; }
     WORD GetSectorSize(void) const { return sector_size; }

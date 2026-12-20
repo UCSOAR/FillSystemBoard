@@ -25,6 +25,8 @@ int FatFsFlashBridgeConfigure(FatFsFlash *handle, BYTE pdrv) {
 }
 
 DSTATUS disk_status(BYTE pdrv) {
+    if (pdrv >= FF_VOLUMES) return STA_NOINIT;
+
     DSTATUS ret = 0x00;
 
     if (!devs[pdrv].initialized) {
@@ -149,7 +151,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
     if (ret == RES_OK) {
         switch (cmd) {
             case CTRL_SYNC:
-                // Do nothing, because the FatFsFlash should wait for write completion.
+                FatFsFlash_Sync(dev->handle);
                 break;
 
             case GET_SECTOR_COUNT:

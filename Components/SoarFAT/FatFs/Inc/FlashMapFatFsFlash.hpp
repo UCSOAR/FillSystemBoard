@@ -67,6 +67,10 @@ public:
 
         return ret;
     };
+
+    void Sync(void) {
+        while (dev.IsBusy()) (void)0;
+    }
 };
 
 /************************************

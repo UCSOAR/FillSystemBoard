@@ -46,6 +46,10 @@ int FatFsFlash_Read(FatFsFlash *handle, BYTE *buff, LBA_t sector, UINT count) {
     return handle->Read(buff, sector, count);
 }
 
+void FatFsFlash_Sync(FatFsFlash *handle) {
+    handle->Sync();
+}
+
 LBA_t FatFsFlash_GetSectorCount(FatFsFlash *handle) {
     return handle->GetSectorCount();
 }

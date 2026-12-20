@@ -42,6 +42,7 @@ extern "C" {
 int FatFsFlash_Init(FatFsFlash *handle);
 int FatFsFlash_Write(FatFsFlash *handle, const BYTE *buff, LBA_t sector, UINT count);
 int FatFsFlash_Read(FatFsFlash *handle, BYTE *buff, LBA_t sector, UINT count);
+void FatFsFlash_Sync(FatFsFlash *handle);
 
 LBA_t FatFsFlash_GetSectorCount(FatFsFlash *handle);
 WORD FatFsFlash_GetSectorSize(FatFsFlash *handle);
