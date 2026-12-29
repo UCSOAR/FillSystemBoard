@@ -217,7 +217,7 @@ int FlashMap<F>::WriteSingle(const uint8_t *data, size_t sector) {
 template <class F>
 int FlashMap<F>::Write(const uint8_t *data, size_t sector, size_t count) {
     if (!initialized) return -1;
-    if (sector + count >= NUM_DATA_SECTORS_LOGICAL) return -1;
+    if (sector > NUM_DATA_SECTORS_LOGICAL - count) return -1;
 
     int ret = 0;
 
@@ -248,7 +248,7 @@ int FlashMap<F>::ReadSingle(uint8_t *data, size_t sector) {
 template <class F>
 int FlashMap<F>::Read(uint8_t *data, size_t sector, size_t count) {
     if (!initialized) return -1;
-    if (sector + count >= NUM_DATA_SECTORS_LOGICAL) return -1;
+    if (sector > NUM_DATA_SECTORS_LOGICAL - count) return -1;
 
     int ret = 0;
 

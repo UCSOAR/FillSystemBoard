@@ -12,3 +12,6 @@
 	url = https://github.com/UCSOAR/CommunicationSystemsSubmodule.git
 	branch = master
 
+[submodule "Components/SoarFAT/Lib/tinyusb"]
+	path = Components/SoarFAT/Lib/tinyusb
+	url = https://github.com/hathach/tinyusb
