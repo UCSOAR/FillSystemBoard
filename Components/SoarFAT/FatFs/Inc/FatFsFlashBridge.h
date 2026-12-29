@@ -38,7 +38,7 @@
 extern "C" {
 #endif
 
-typedef struct FatFsFlash FatFsFlash;
+typedef struct SoarFatFlash SoarFatFlash;
 
 /**
  * Bridges flash device with the internal logical drive mapping used in FatFs.
@@ -47,7 +47,7 @@ typedef struct FatFsFlash FatFsFlash;
  *
  * Returns a negative -1 on failure, or 0 on success.
  */
-int FatFsFlashBridgeConfigure(FatFsFlash* device, BYTE pdrv);
+int FatFsFlashBridgeConfigure(SoarFatFlash* device, BYTE pdrv);
 
 #ifdef __cplusplus
 }

@@ -17,6 +17,7 @@
  * INCLUDES
  ************************************/
 
+#include "SoarFatFlash.hpp"
 #include "BitArray.hpp"
 #include "CircularBuffer.hpp"
 
@@ -37,7 +38,7 @@
  ************************************/
 
 template <class F>
-class FlashMap {
+class FlashMap : public SoarFatFlash {
 private:
     /**
      * Two separate map sections are stored in the flash to aid with data
@@ -193,14 +194,16 @@ private:
     bool initialized = false;
 
 public:
-    FlashMap(F& dev) : dev(dev) { };
+    FlashMap(F &dev)
+        : SoarFatFlash(NUM_DATA_SECTORS_LOGICAL, F::SECTOR_SIZE_BYTES, 1),
+          dev(dev) {};
 
     /**
      * Initializes the flash chip. Must be called before anything else.
      * Confirms the validity of sector 0, and loads the sector metadata into
      * RAM if valid.
      */
-    void Init(void);
+    int Init(void);
 
     /**
      * Erases the flash chip and writes the required static metadata to sector 0.
@@ -214,41 +217,49 @@ public:
     bool IsValid(void);
 
     /**
-     * Returns the logical sector size.
-     */
-    constexpr size_t GetSectorSizeBytes(void) const;
-
-    /**
-     * Returns the number of logical data sectors.
-     */
-    constexpr size_t GetSectorCount(void) const;
-
-    /**
-     * Writes the contents of data to the given sector. It is expected that data
-     * has a size equal to the return value of GetSectorSizeBytes()
+     * Writes the contents of data to the given sectors. It is expected that data
+     * has a size equal to the return value of GetSectorSizeBytes() times count
      *
      * Returns 0 on success, or -1 on failure.
      */
-    int Write(const uint8_t *data, uint32_t sector_address);
+    int Write(const uint8_t *data, size_t sector, size_t count);
 
     /**
-     * Reads the contents of the given sector into data. It is expected that data 
-     * has a size equal to the return value of GetSectorSizeBytes()
+     * Reads the contents of the given sectors into data. It is expected that data
+     * has a size equal to the return value of GetSectorSizeBytes() times count.
      *
      * Returns 0 on success, or -1 on failure.
      */
-    int Read(uint8_t *data, uint32_t sector_address) const;
+    int Read(uint8_t *data, size_t sector, size_t count);
 
     /**
      * Checks if the flash chip is busy writing or erasing.
      */
     bool IsBusy(void) const;
 
+    void Sync(void);
+
     /**
      * Erases the flash chip.
      */
     void EraseChip(void);
 private:
+    /**
+     * Writes the contents of data to the given sector. It is expected that data
+     * has a size equal to the return value of GetSectorSizeBytes()
+     *
+     * Returns 0 on success, or -1 on failure.
+     */
+    int WriteSingle(const uint8_t *data, size_t sector);
+
+    /**
+     * Reads the contents of the given sector into data. It is expected that data
+     * has a size equal to the return value of GetSectorSizeBytes().
+     *
+     * Returns 0 on success, or -1 on failure.
+     */
+    int ReadSingle(uint8_t *data, size_t sector);
+
     /**
      * Function called when formatting to populate the initial mapping metadata
      * on flash.

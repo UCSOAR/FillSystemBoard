@@ -3,7 +3,7 @@
  * @file    FatFsFlashHandle.h
  * @author  Jacob Plourde (Jacobplo)
  * @date    December 18, 2026
- * @brief   Used to bridge the FatFsFlash module with the diskio API in FatFs.
+ * @brief   Used to bridge the SoarFatFlash interface with the diskio API in FatFs.
  ********************************************************************************
  */
 
@@ -39,14 +39,14 @@
 extern "C" {
 #endif
 
-int FatFsFlash_Init(FatFsFlash *handle);
-int FatFsFlash_Write(FatFsFlash *handle, const BYTE *buff, LBA_t sector, UINT count);
-int FatFsFlash_Read(FatFsFlash *handle, BYTE *buff, LBA_t sector, UINT count);
-void FatFsFlash_Sync(FatFsFlash *handle);
+int FatFsFlash_Init(SoarFatFlash *handle);
+int FatFsFlash_Write(SoarFatFlash *handle, const BYTE *buff, LBA_t sector, UINT count);
+int FatFsFlash_Read(SoarFatFlash *handle, BYTE *buff, LBA_t sector, UINT count);
+void FatFsFlash_Sync(SoarFatFlash *handle);
 
-LBA_t FatFsFlash_GetSectorCount(FatFsFlash *handle);
-WORD FatFsFlash_GetSectorSize(FatFsFlash *handle);
-DWORD FatFsFlash_GetBlockSize(FatFsFlash *handle);
+LBA_t FatFsFlash_GetSectorCount(SoarFatFlash *handle);
+WORD FatFsFlash_GetSectorSize(SoarFatFlash *handle);
+DWORD FatFsFlash_GetBlockSize(SoarFatFlash *handle);
 
 #ifdef __cplusplus
 }

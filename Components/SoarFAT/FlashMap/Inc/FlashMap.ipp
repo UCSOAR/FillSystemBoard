@@ -43,19 +43,19 @@ static inline uint8_t *BufGet(uint8_t *buf, void *dest, size_t n);
  ************************************/
 
 template <class F>
-void FlashMap<F>::Init(void) {
+int FlashMap<F>::Init(void) {
     initialized = false;
 
     if (dev.Init() < 0) {
         SOAR_PRINT("FlashMap::InitFlash() - init failed\n");
-        return;
+        return -1;
     }
 
     // Read Sector 0 and confirm contents are as expected
     if (!IsValid()) {
       SOAR_PRINT("FlashMap::Init() - Unrecognized flash format. Call the "
                  "Format() method once before initalizing\n");
-      return;
+      return -1;
     };
 
     LoadMap();
@@ -65,6 +65,7 @@ void FlashMap<F>::Init(void) {
     //PrintBuf();
 
     initialized = true;
+    return 0;
 }
 
 template <class F>
@@ -133,19 +134,7 @@ bool FlashMap<F>::IsValid(void) {
 }
 
 template <class F>
-constexpr size_t FlashMap<F>::GetSectorSizeBytes(void) const {
-    return F::SECTOR_SIZE_BYTES;
-}
-
-template <class F>
-constexpr size_t FlashMap<F>::GetSectorCount(void) const {
-    return NUM_DATA_SECTORS_LOGICAL;
-}
-
-template <class F>
-int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
-    if (!initialized) return -1;
-
+int FlashMap<F>::WriteSingle(const uint8_t *data, size_t sector) {
     uint16_t seq_head = sector_seq.Peek();
 
     // If the next physical sector in sequence is not free, its data must be
@@ -188,11 +177,11 @@ int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
         is_free.Set(seq_head);
     }
 
-    uint16_t cur_physical = physical_sector[sector_address];
+    uint16_t cur_physical = physical_sector[sector];
     uint16_t new_physical = sector_seq.Peek(); 
 
     LogEntry entry_write = { .type = LogType::Write };
-    memcpy(&entry_write.bytes[0], &sector_address, 2);
+    memcpy(&entry_write.bytes[0], &sector, 2);
     memcpy(&entry_write.bytes[2], &new_physical, 2);
 
     // If this isn't the first time the logical sector was mapped, erase the
@@ -210,7 +199,7 @@ int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
 
     WriteDataSector(data, new_physical);
 
-    physical_sector[sector_address] = new_physical;
+    physical_sector[sector] = new_physical;
     sector_seq.Enqueue(sector_seq.Dequeue());
 
     if (cur_physical != 0xFFFF) {
@@ -226,11 +215,23 @@ int FlashMap<F>::Write(const uint8_t *data, uint32_t sector_address) {
 }
 
 template <class F>
-int FlashMap<F>::Read(uint8_t *data, uint32_t sector_address) const {
+int FlashMap<F>::Write(const uint8_t *data, size_t sector, size_t count) {
     if (!initialized) return -1;
-    if (sector_address >= NUM_DATA_SECTORS_LOGICAL) return -1;
+    if (sector + count >= NUM_DATA_SECTORS_LOGICAL) return -1;
 
-    uint16_t physical = physical_sector[sector_address];
+    int ret = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        ret = WriteSingle(data + F::SECTOR_SIZE_BYTES * i, sector + i);
+        if (ret < 0) break;
+    }
+
+    return ret;
+}
+
+template <class F>
+int FlashMap<F>::ReadSingle(uint8_t *data, size_t sector) {
+    uint16_t physical = physical_sector[sector];
 
     // Returns all 1's (erased state) if the sector has not been written to
     // yet.
@@ -245,9 +246,29 @@ int FlashMap<F>::Read(uint8_t *data, uint32_t sector_address) const {
 }
 
 template <class F>
+int FlashMap<F>::Read(uint8_t *data, size_t sector, size_t count) {
+    if (!initialized) return -1;
+    if (sector + count >= NUM_DATA_SECTORS_LOGICAL) return -1;
+
+    int ret = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        ret = ReadSingle(data + F::SECTOR_SIZE_BYTES * i, sector + i);
+        if (ret < 0) break;
+    }
+
+    return ret;
+}
+
+template <class F>
 bool FlashMap<F>::IsBusy(void) const {
     return dev.IsBusy();
 };
+
+template <class F>
+void FlashMap<F>::Sync(void) {
+    while (IsBusy()) (void)0;
+}
 
 template <class F>
 void FlashMap<F>::EraseChip(void) {

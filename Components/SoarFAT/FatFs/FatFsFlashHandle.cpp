@@ -11,7 +11,7 @@
  ************************************/
 
 #include "ff.h"
-#include "FatFsFlash.hpp"
+#include "SoarFatFlash.hpp"
 #include "FatFsFlashHandle.h"
 
 #include <stddef.h>
@@ -34,32 +34,32 @@
 
 extern "C" {
 
-int FatFsFlash_Init(FatFsFlash *handle) {
+int FatFsFlash_Init(SoarFatFlash *handle) {
     return handle->Init();
 }
 
-int FatFsFlash_Write(FatFsFlash *handle, const BYTE *buff, LBA_t sector, UINT count) {
+int FatFsFlash_Write(SoarFatFlash *handle, const BYTE *buff, LBA_t sector, UINT count) {
     return handle->Write(buff, sector, count);
 }
 
-int FatFsFlash_Read(FatFsFlash *handle, BYTE *buff, LBA_t sector, UINT count) {
+int FatFsFlash_Read(SoarFatFlash *handle, BYTE *buff, LBA_t sector, UINT count) {
     return handle->Read(buff, sector, count);
 }
 
-void FatFsFlash_Sync(FatFsFlash *handle) {
+void FatFsFlash_Sync(SoarFatFlash *handle) {
     handle->Sync();
 }
 
-LBA_t FatFsFlash_GetSectorCount(FatFsFlash *handle) {
+LBA_t FatFsFlash_GetSectorCount(SoarFatFlash *handle) {
     return handle->GetSectorCount();
 }
 
-WORD FatFsFlash_GetSectorSize(FatFsFlash *handle) {
+WORD FatFsFlash_GetSectorSize(SoarFatFlash *handle) {
     return handle->GetSectorSize();
 }
 
-DWORD FatFsFlash_GetBlockSize(FatFsFlash *handle) {
-    return handle->GetBlockSize();
+DWORD FatFsFlash_GetBlockSize(SoarFatFlash *handle) {
+    return handle->GetEraseSize();
 }
 
 }

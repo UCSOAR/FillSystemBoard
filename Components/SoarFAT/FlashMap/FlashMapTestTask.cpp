@@ -15,7 +15,6 @@
 #include "FlashMap.hpp"
 
 #include "FlashMX66XX.hpp"
-#include "FlashMapFatFsFlash.hpp"
 #include "FatFsFlashBridge.h"
 #include "ff.h"
 #include "SystemDefines.hpp"
@@ -72,7 +71,6 @@ void FlashMapTestTask::Run(void * pvParams)
 {
     static FlashMX66XX& flash = FlashMX66XX::Inst();
     static FlashMap<FlashMX66XX> map(flash);
-    static FlashMapFatFsFlash<FlashMX66XX> fatfs(map);
 
     static FATFS fs;
     static FIL fil;
@@ -88,7 +86,7 @@ void FlashMapTestTask::Run(void * pvParams)
         map.Format();
     }
     else {
-        FatFsFlashBridgeConfigure(&fatfs, 0);
+        FatFsFlashBridgeConfigure(&map, 0);
 
         //SOAR_PRINT("f_mkfs: %d\n", f_mkfs("", NULL, work, FF_MAX_SS));
 

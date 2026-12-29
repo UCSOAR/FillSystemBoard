@@ -7,14 +7,14 @@
 #include <stdbool.h>
 
 typedef struct FatFsDevice {
-    FatFsFlash *handle;
+    SoarFatFlash *handle;
     bool configured;
     bool initialized;
 } FatFsDevice;
 
 static FatFsDevice devs[FF_VOLUMES];
 
-int FatFsFlashBridgeConfigure(FatFsFlash *handle, BYTE pdrv) {
+int FatFsFlashBridgeConfigure(SoarFatFlash *handle, BYTE pdrv) {
     if (pdrv >= FF_VOLUMES) return -1;
 
     devs[pdrv].handle = handle;

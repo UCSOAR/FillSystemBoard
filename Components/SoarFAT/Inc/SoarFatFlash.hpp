@@ -1,22 +1,20 @@
 /**
  ********************************************************************************
- * @file    FatFsFlash.hpp
+ * @file    SoarFatFlash.hpp
  * @author  Jacob Plourde (Jacobplo)
  * @date    December 18, 2026
- * @brief   This module enables compatibility between the a flash device module
- * module and FatFs.
+ * @brief   The standard flash interface to be used with SoarFAT modules.
  ********************************************************************************
  */
 
-#ifndef FATFS_FLASH_H
-#define FATFS_FLASH_H
+#ifndef SOAR_FAT_FLASH_H
+#define SOAR_FAT_FLASH_H
 
 /************************************
  * INCLUDES
  ************************************/
 
-#include "ff.h"
-
+#include <stdint.h>
 #include <stddef.h>
 
 /************************************
@@ -31,31 +29,31 @@
  * CLASS DEFINITIONS
  ************************************/
 
-class FatFsFlash {
+class SoarFatFlash {
 protected:
-    LBA_t sector_count;
-    WORD sector_size;
-    DWORD block_size;
+    size_t sector_count;
+    size_t sector_size;
+    size_t erase_size;
 
-    FatFsFlash(LBA_t sector_count, WORD sector_size, DWORD block_size)
+    SoarFatFlash(size_t sector_count, size_t sector_size, size_t erase_size)
         : sector_count(sector_count), sector_size(sector_size),
-          block_size(block_size) {}
+        erase_size(erase_size) {}
 
 public:
-    virtual ~FatFsFlash() { }
+    virtual ~SoarFatFlash() { }
 
     virtual int Init(void) = 0;
-    virtual int Write(const BYTE *buff, LBA_t sector, UINT count) = 0;
-    virtual int Read(BYTE *buff, LBA_t sector, UINT count) = 0;
+    virtual int Write(const uint8_t *data, size_t sector, size_t count) = 0;
+    virtual int Read(uint8_t *data, size_t sector, size_t count) = 0;
     virtual void Sync(void) = 0;
 
-    LBA_t GetSectorCount(void) const { return sector_count; }
-    WORD GetSectorSize(void) const { return sector_size; }
-    DWORD GetBlockSize(void) const { return block_size; }
+    size_t GetSectorCount(void) const { return sector_count; }
+    size_t GetSectorSize(void) const { return sector_size; }
+    size_t GetEraseSize(void) const { return erase_size; }
 };
 
 /************************************
  * FUNCTION DECLARATIONS
  ************************************/
 
-#endif /* FATFS_FLASH_H */
+#endif /* SOAR_FAT_FLASH_H */
