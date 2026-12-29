@@ -196,14 +196,7 @@ private:
 public:
     FlashMap(F &dev)
         : SoarFatFlash(NUM_DATA_SECTORS_LOGICAL, F::SECTOR_SIZE_BYTES, 1),
-          dev(dev) {};
-
-    /**
-     * Initializes the flash chip. Must be called before anything else.
-     * Confirms the validity of sector 0, and loads the sector metadata into
-     * RAM if valid.
-     */
-    int Init(void);
+          dev(dev) {}; 
 
     /**
      * Erases the flash chip and writes the required static metadata to sector 0.
@@ -218,7 +211,7 @@ public:
 
     /**
      * Writes the contents of data to the given sectors. It is expected that data
-     * has a size equal to the return value of GetSectorSizeBytes() times count
+     * has a size equal to the return value of GetSectorSize() times count
      *
      * Returns 0 on success, or -1 on failure.
      */
@@ -226,7 +219,7 @@ public:
 
     /**
      * Reads the contents of the given sectors into data. It is expected that data
-     * has a size equal to the return value of GetSectorSizeBytes() times count.
+     * has a size equal to the return value of GetSectorSize() times count.
      *
      * Returns 0 on success, or -1 on failure.
      */
@@ -244,6 +237,13 @@ public:
      */
     void EraseChip(void);
 private:
+    /**
+     * Initializes the flash chip. Must be called before anything else.
+     * Confirms the validity of sector 0, and loads the sector metadata into
+     * RAM if valid.
+     */
+    int InitSpecific(void);
+
     /**
      * Writes the contents of data to the given sector. It is expected that data
      * has a size equal to the return value of GetSectorSizeBytes()

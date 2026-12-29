@@ -43,7 +43,7 @@ static inline uint8_t *BufGet(uint8_t *buf, void *dest, size_t n);
  ************************************/
 
 template <class F>
-int FlashMap<F>::Init(void) {
+int FlashMap<F>::InitSpecific(void) {
     initialized = false;
 
     if (dev.Init() < 0) {

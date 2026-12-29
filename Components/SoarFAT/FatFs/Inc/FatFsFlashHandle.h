@@ -18,6 +18,7 @@
 #include "FatFsFlashBridge.h"
 
 #include <stddef.h>
+#include <stdbool.h>
 
 /************************************
  * MACROS AND DEFINES
@@ -47,6 +48,7 @@ void FatFsFlash_Sync(SoarFatFlash *handle);
 LBA_t FatFsFlash_GetSectorCount(SoarFatFlash *handle);
 WORD FatFsFlash_GetSectorSize(SoarFatFlash *handle);
 DWORD FatFsFlash_GetBlockSize(SoarFatFlash *handle);
+bool FatFsFlash_IsInitialized(SoarFatFlash *handle);
 
 #ifdef __cplusplus
 }

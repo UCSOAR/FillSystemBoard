@@ -38,6 +38,10 @@ int FatFsFlash_Init(SoarFatFlash *handle) {
     return handle->Init();
 }
 
+bool FatFsFlash_IsInitialized(SoarFatFlash *handle) {
+    return handle->IsInitialized();
+}
+
 int FatFsFlash_Write(SoarFatFlash *handle, const BYTE *buff, LBA_t sector, UINT count) {
     return handle->Write(buff, sector, count);
 }

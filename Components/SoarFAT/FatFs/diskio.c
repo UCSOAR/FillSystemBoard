@@ -49,7 +49,11 @@ DSTATUS disk_initialize(BYTE pdrv) {
     }
 
     if (result >= 0) {
-        result = FatFsFlash_Init(dev->handle);
+        // Only initialize if the flash device hasn't already been initialized 
+        // by another source.
+        if (!FatFsFlash_IsInitialized(dev->handle)) {
+            result = FatFsFlash_Init(dev->handle);
+        }
     }
 
     if (result >= 0) {
