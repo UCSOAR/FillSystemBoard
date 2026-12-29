@@ -1,6 +1,6 @@
 /**
  ********************************************************************************
- * @file    FatFsFlashBridge.cpp
+ * @file    SoarFatFlashBridge.cpp
  * @author  Jacob Plourde (Jacobplo)
  * @date    December 18, 2026
  ********************************************************************************
@@ -10,9 +10,8 @@
  * INCLUDES
  ************************************/
 
-#include "ff.h"
 #include "SoarFatFlash.hpp"
-#include "FatFsFlashHandle.h"
+#include "SoarFatFlashHandle.h"
 
 #include <stddef.h>
 
@@ -34,35 +33,35 @@
 
 extern "C" {
 
-int FatFsFlash_Init(SoarFatFlash *handle) {
+int SoarFatFlash_Init(SoarFatFlash *handle) {
     return handle->Init();
 }
 
-bool FatFsFlash_IsInitialized(SoarFatFlash *handle) {
+bool SoarFatFlash_IsInitialized(SoarFatFlash *handle) {
     return handle->IsInitialized();
 }
 
-int FatFsFlash_Write(SoarFatFlash *handle, const BYTE *buff, LBA_t sector, UINT count) {
-    return handle->Write(buff, sector, count);
+int SoarFatFlash_Write(SoarFatFlash *handle, const uint8_t *data, size_t sector, size_t count) {
+    return handle->Write(data, sector, count);
 }
 
-int FatFsFlash_Read(SoarFatFlash *handle, BYTE *buff, LBA_t sector, UINT count) {
-    return handle->Read(buff, sector, count);
+int SoarFatFlash_Read(SoarFatFlash *handle, uint8_t *data, size_t sector, size_t count) {
+    return handle->Read(data, sector, count);
 }
 
-void FatFsFlash_Sync(SoarFatFlash *handle) {
+void SoarFatFlash_Sync(SoarFatFlash *handle) {
     handle->Sync();
 }
 
-LBA_t FatFsFlash_GetSectorCount(SoarFatFlash *handle) {
+size_t SoarFatFlash_GetSectorCount(SoarFatFlash *handle) {
     return handle->GetSectorCount();
 }
 
-WORD FatFsFlash_GetSectorSize(SoarFatFlash *handle) {
+size_t SoarFatFlash_GetSectorSize(SoarFatFlash *handle) {
     return handle->GetSectorSize();
 }
 
-DWORD FatFsFlash_GetBlockSize(SoarFatFlash *handle) {
+size_t SoarFatFlash_GetEraseSize(SoarFatFlash *handle) {
     return handle->GetEraseSize();
 }
 

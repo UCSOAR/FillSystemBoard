@@ -3,7 +3,8 @@
  * @file    FatFsFlashBridge.h
  * @author  Jacob Plourde (Jacobplo)
  * @date    December 18, 2026
- * @brief   Provides C wrappers for the FatFsFlash C++ class for use in diskio.c
+ * @brief   Used to bridge the SoarFatFlash interface with the diskio API in
+ *          FatFs. The function here must be called in order to use FatFs.
  ********************************************************************************
  */
 
@@ -15,6 +16,7 @@
  ************************************/
 
 #include "ff.h"
+#include "SoarFatFlashHandle.h"
 
 #include <stddef.h>
 
@@ -37,8 +39,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef struct SoarFatFlash SoarFatFlash;
 
 /**
  * Bridges flash device with the internal logical drive mapping used in FatFs.

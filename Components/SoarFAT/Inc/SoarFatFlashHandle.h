@@ -1,9 +1,9 @@
 /**
  ********************************************************************************
- * @file    FatFsFlashHandle.h
+ * @file    SoarFatFlashHandle.h
  * @author  Jacob Plourde (Jacobplo)
  * @date    December 18, 2026
- * @brief   Used to bridge the SoarFatFlash interface with the diskio API in FatFs.
+ * @brief   Used to bridge the SoarFatFlash interface with the C APIs.
  ********************************************************************************
  */
 
@@ -14,10 +14,8 @@
  * INCLUDES
  ************************************/
 
-#include "ff.h"
-#include "FatFsFlashBridge.h"
-
 #include <stddef.h>
+#include <stdint.h>
 #include <stdbool.h>
 
 /************************************
@@ -40,15 +38,17 @@
 extern "C" {
 #endif
 
-int FatFsFlash_Init(SoarFatFlash *handle);
-int FatFsFlash_Write(SoarFatFlash *handle, const BYTE *buff, LBA_t sector, UINT count);
-int FatFsFlash_Read(SoarFatFlash *handle, BYTE *buff, LBA_t sector, UINT count);
-void FatFsFlash_Sync(SoarFatFlash *handle);
+typedef struct SoarFatFlash SoarFatFlash;
 
-LBA_t FatFsFlash_GetSectorCount(SoarFatFlash *handle);
-WORD FatFsFlash_GetSectorSize(SoarFatFlash *handle);
-DWORD FatFsFlash_GetBlockSize(SoarFatFlash *handle);
-bool FatFsFlash_IsInitialized(SoarFatFlash *handle);
+int SoarFatFlash_Init(SoarFatFlash *handle);
+int SoarFatFlash_Write(SoarFatFlash *handle, const uint8_t *data, size_t sector, size_t count);
+int SoarFatFlash_Read(SoarFatFlash *handle, uint8_t *buff, size_t sector, size_t count);
+void SoarFatFlash_Sync(SoarFatFlash *handle);
+
+size_t SoarFatFlash_GetSectorCount(SoarFatFlash *handle);
+size_t SoarFatFlash_GetSectorSize(SoarFatFlash *handle);
+size_t SoarFatFlash_GetEraseSize(SoarFatFlash *handle);
+bool SoarFatFlash_IsInitialized(SoarFatFlash *handle);
 
 #ifdef __cplusplus
 }

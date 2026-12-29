@@ -2,7 +2,7 @@
 #include "diskio.h"
 
 #include "FatFsFlashBridge.h"
-#include "FatFsFlashHandle.h"
+#include "SoarFatFlashHandle.h"
 
 #include <stdbool.h>
 
@@ -51,8 +51,8 @@ DSTATUS disk_initialize(BYTE pdrv) {
     if (result >= 0) {
         // Only initialize if the flash device hasn't already been initialized 
         // by another source.
-        if (!FatFsFlash_IsInitialized(dev->handle)) {
-            result = FatFsFlash_Init(dev->handle);
+        if (!SoarFatFlash_IsInitialized(dev->handle)) {
+            result = SoarFatFlash_Init(dev->handle);
         }
     }
 
@@ -89,7 +89,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
             ret = RES_PARERR;
         }
         else {
-            result = FatFsFlash_Read(dev->handle, buff, sector, count);
+            result = SoarFatFlash_Read(dev->handle, buff, sector, count);
 
             if (result < 0) {
                 ret = RES_ERROR;
@@ -128,7 +128,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
             ret = RES_PARERR;
         }
         else {
-            result = FatFsFlash_Write(dev->handle, buff, sector, count);
+            result = SoarFatFlash_Write(dev->handle, (BYTE *)buff, sector, count);
 
             if (result < 0) {
                 ret = RES_ERROR;
@@ -155,19 +155,19 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
     if (ret == RES_OK) {
         switch (cmd) {
             case CTRL_SYNC:
-                FatFsFlash_Sync(dev->handle);
+                SoarFatFlash_Sync(dev->handle);
                 break;
 
             case GET_SECTOR_COUNT:
-                *(LBA_t *)buff = FatFsFlash_GetSectorCount(dev->handle);
+                *(LBA_t *)buff = SoarFatFlash_GetSectorCount(dev->handle);
                 break;
 
             case GET_SECTOR_SIZE:
-                *(WORD *)buff = FatFsFlash_GetSectorSize(dev->handle);
+                *(WORD *)buff = SoarFatFlash_GetSectorSize(dev->handle);
                 break;
 
             case GET_BLOCK_SIZE:
-                *(DWORD *)buff = FatFsFlash_GetBlockSize(dev->handle);
+                *(DWORD *)buff = SoarFatFlash_GetEraseSize(dev->handle);
                 break;
 
             case CTRL_TRIM:
